@@ -89,7 +89,7 @@ Each job has its own provider, model and key in one settings file.
 
 ## Privacy
 
-Window titles, text and speech go to the providers you choose. Don't use it with Starconnect or customer data until Starconnect has approved the providers. Where each provider stores data has not been checked, including whether it can stay in Australia.
+Window titles, text and speech go to the providers you choose. Don't use it with work or customer data until your employer has approved the providers. Where each provider stores data has not been checked, including whether it can stay in Australia.
 
 ## Risks
 

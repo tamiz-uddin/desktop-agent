@@ -24,7 +24,7 @@ On Arch-based systems:
 sudo pacman -S --needed git python python-gobject at-spi2-core pipewire gst-plugin-pipewire
 ```
 
-Get the code. The repository is private, so GitHub asks you to sign in:
+Get the code:
 
 ```bash
 git clone https://github.com/tamiz-uddin/desktop-agent.git
@@ -44,7 +44,7 @@ Use a normal PowerShell window, not one running as administrator.
 
 1. Install [Python](https://www.python.org/downloads/) 3.11 or later and [Git](https://git-scm.com/install/windows). To control Chrome, also install [Node.js](https://nodejs.org/en/download). Then open a new PowerShell window.
 
-2. Get the code. The repository is private, so GitHub asks you to sign in:
+2. Get the code:
 
    ```powershell
    git clone https://github.com/tamiz-uddin/desktop-agent.git "$HOME\desktop-agent"
