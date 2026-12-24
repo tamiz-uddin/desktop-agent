@@ -39,12 +39,20 @@ check what is on the screen now."""
 class ClaudeAgent:
     """Used like Agent. All tools run on the thread that calls do_task."""
 
+    name, program = "Claude Code", "claude"
+    extra_tools: list[dict] = []
+
     def __init__(self, config: ClaudeConfig, tools: Toolbox,
                  report: Callable[[str], None] = lambda line: None):
-        local = Path.home() / ".local/bin/claude"  # often missing from a menu's PATH
-        self.command = shutil.which("claude") or (str(local) if local.exists() else None)
+        # Where they install themselves, which is often not on a menu's PATH.
+        places = [Path.home() / ".local/bin" / self.program,
+                  Path.home() / f".local/bin/{self.program}.exe",
+                  Path(os.environ.get("LOCALAPPDATA", Path.home()))
+                  / self.program / f"bin/{self.program}.exe"]
+        self.command = shutil.which(self.program) or next(
+            (str(p) for p in places if p.exists()), None)
         if not self.command:
-            raise ConfigError("Claude Code isn't installed. Install it, or turn it off "
+            raise ConfigError(f"{self.name} isn't installed. Install it, or turn it off "
                               "under Settings.")
         self.config, self.tools, self.report = config, tools, report
         self.tokens_in = self.tokens_out = 0
@@ -82,8 +90,7 @@ class ClaudeAgent:
 
     def _run(self, task: str) -> str:
         try:
-            self.process.stdin.write(json.dumps({
-                "type": "user", "message": {"role": "user", "content": task}}) + "\n")
+            self.process.stdin.write(json.dumps(self._message(task)) + "\n")
             self.process.stdin.flush()
         except OSError:
             pass  # it has ended; the reader says so
@@ -97,68 +104,85 @@ class ClaudeAgent:
             if kind == "tool":
                 name, args, answer = rest
                 if not answer.set_running_or_notify_cancel():
-                    continue  # Claude gave up on this step, so don't do it late
+                    continue  # it gave up on this step, so don't do it late
                 steps += 1
                 if steps > MAX_STEPS:
                     self.close()
                     return f"I stopped after {MAX_STEPS} steps without finishing."
                 self.report(name)
-                answer.set_result(self.tools.run(name, args))
+                answer.set_result(self._use(name, args))
             elif kind == "ended":
                 self.close()
-                return ("Claude Code stopped unexpectedly. Run claude in a terminal to "
-                        "check that it works and is signed in.")
-            elif rest[0].get("type") == "assistant":
-                usage = rest[0]["message"].get("usage") or {}
-                self.context = sum(usage.get(k) or 0 for k in (
-                    "input_tokens", "cache_read_input_tokens",
-                    "cache_creation_input_tokens"))
-            elif rest[0].get("type") == "result":
-                usage = rest[0].get("usage") or {}
-                self.tokens_in += sum(v for k, v in usage.items()
-                                      if k.endswith("input_tokens") and v)
-                self.tokens_out += usage.get("output_tokens") or 0
-                text = rest[0].get("result") or ""
-                if rest[0].get("is_error"):
+                return (f"{self.name} stopped unexpectedly. Run {self.program} in a "
+                        "terminal to check that it works and is signed in.")
+            elif result := self._answer(rest[0]):
+                text, failed = result
+                if failed:
                     self.close()
-                    return f"Claude Code had a problem: {printable(text)[:300]}"
-                return text or "Claude stopped without an answer."
+                    return f"{self.name} had a problem: {printable(text)[:300]}"
+                return text or f"{self.name} stopped without an answer."
+
+    def _message(self, task: str) -> dict:
+        return {"type": "user", "message": {"role": "user", "content": task}}
+
+    def _use(self, name: str, args: dict) -> str | Picture:
+        return self.tools.run(name, args)
+
+    def _answer(self, event: dict) -> tuple[str, bool] | None:
+        """The closing message and whether it's an error, once the task has ended."""
+        if event.get("type") == "assistant":
+            usage = event["message"].get("usage") or {}
+            self.context = sum(usage.get(k) or 0 for k in (
+                "input_tokens", "cache_read_input_tokens",
+                "cache_creation_input_tokens"))
+        elif event.get("type") == "result":
+            usage = event.get("usage") or {}
+            self.tokens_in += sum(v for k, v in usage.items()
+                                  if k.endswith("input_tokens") and v)
+            self.tokens_out += usage.get("output_tokens") or 0
+            return event.get("result") or "", bool(event.get("is_error"))
+        return None
 
     def _start(self) -> None:
         self.close()
         self.events = events = queue.Queue()
         self.offered = self.tools.definitions()
         self.context, self.last_used = 0, time.monotonic()
-        servers = {"mcpServers": {"desktop": {
-            "type": "http", "url": f"http://127.0.0.1:{self.port}/mcp",
-            "headers": {"Authorization": "Bearer ${DESKTOP_AGENT_TOKEN}"}}}}
         # Use the person's own sign-in, not settings left by another program.
         env = {k: v for k, v in os.environ.items()
                if not k.startswith(("CLAUDE", "ANTHROPIC"))}
-        env |= {"DESKTOP_AGENT_TOKEN": self.token, "ENABLE_TOOL_SEARCH": "false",
-                "MCP_TOOL_TIMEOUT": "3600000"}  # an approval can wait for an hour
         folder = Path.home() / ".cache/desktop-agent"  # empty, so there's no project
         folder.mkdir(parents=True, exist_ok=True)
+        command, folder = self._command(folder, env)
         self.process = subprocess.Popen(
-            [self.command, "-p", "--model", self.config.model, "--effort", "low",
-             "--tools", "", "--strict-mcp-config", "--mcp-config", json.dumps(servers),
-             "--allowedTools", PREFIX + "*", "--permission-mode", "dontAsk",
-             "--setting-sources", "", "--disable-slash-commands",
-             "--no-session-persistence", "--system-prompt", PROMPT,
-             "--input-format", "stream-json", "--output-format", "stream-json",
-             "--verbose"],
-            cwd=folder, env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+            command, cwd=folder, env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
             stderr=subprocess.DEVNULL, text=True, encoding="utf-8",
             creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
         threading.Thread(target=_read, args=(self.process.stdout, events),
                          daemon=True).start()
+
+    def _command(self, folder: Path, env: dict[str, str]) -> tuple[list[str], Path]:
+        """What to run and where. Adds what it needs to env."""
+        servers = {"mcpServers": {"desktop": {
+            "type": "http", "url": f"http://127.0.0.1:{self.port}/mcp",
+            "headers": {"Authorization": "Bearer ${DESKTOP_AGENT_TOKEN}"}}}}
+        env |= {"DESKTOP_AGENT_TOKEN": self.token, "ENABLE_TOOL_SEARCH": "false",
+                "MCP_TOOL_TIMEOUT": "3600000"}  # an approval can wait for an hour
+        return [
+            self.command, "-p", "--model", self.config.model, "--effort", "low",
+            "--tools", "", "--strict-mcp-config", "--mcp-config", json.dumps(servers),
+            "--allowedTools", PREFIX + "*", "--permission-mode", "dontAsk",
+            "--setting-sources", "", "--disable-slash-commands",
+            "--no-session-persistence", "--system-prompt", PROMPT,
+            "--input-format", "stream-json", "--output-format", "stream-json",
+            "--verbose"], folder
 
     def _serve(self) -> int:
         async def list_tools(context, params) -> types.ListToolsResult:
             return types.ListToolsResult(tools=[
                 types.Tool(name=f["name"], description=f["description"],
                            input_schema=f["parameters"])
-                for f in (d["function"] for d in self.offered)])
+                for f in [d["function"] for d in self.offered] + self.extra_tools])
 
         async def call_tool(context, params) -> types.CallToolResult:
             answer: concurrent.futures.Future = concurrent.futures.Future()

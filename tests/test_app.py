@@ -10,7 +10,8 @@ from PyQt6.QtWidgets import QApplication  # noqa: E402
 from test_core import FakeBackend  # noqa: E402
 
 from desktop_agent import app as ui  # noqa: E402
-from desktop_agent.config import config_path, load_approve_all  # noqa: E402
+from desktop_agent.config import (  # noqa: E402
+    config_path, load_agy, load_approve_all, load_claude)
 
 pytestmark = pytest.mark.usefixtures("no_settle")
 
@@ -116,3 +117,13 @@ def test_approving_everything_from_the_settings(window):
     assert ("click", "Bold") in window.backend.done
     window.approve_box.setChecked(False)
     assert not load_approve_all() and not window.core.agent.tools.guard.approve_all
+
+
+def test_only_one_program_does_the_thinking(window, monkeypatch):
+    monkeypatch.setattr(window.core, "prepare", lambda: None)
+    window.claude_box.setChecked(True)
+    window.agy_box.setChecked(True)
+    assert not window.claude_box.isChecked()
+    assert load_agy() and not load_claude()
+    window.agy_box.setChecked(False)
+    assert not load_agy() and not load_claude()

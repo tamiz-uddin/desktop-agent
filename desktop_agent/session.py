@@ -7,7 +7,7 @@ import openai
 from .agent import Agent, explain
 from .backends import get_backend, show_open_apps
 from .config import (
-    load_action_model, load_approve_all, load_claude, load_mcp_servers,
+    load_action_model, load_agy, load_approve_all, load_claude, load_mcp_servers,
     load_open_apps, load_screen_control)
 from .safety import Guard, Stopped, StopSwitch
 from .tools import Toolbox
@@ -16,6 +16,8 @@ from .worker import Worker
 
 def thinker() -> tuple[str, str, str | None]:
     """The model that chooses the steps, who runs it, and the key it needs, if any."""
+    if agy := load_agy():
+        return agy.model, "Google, through Antigravity CLI", None
     if claude := load_claude():
         return claude.model, "Anthropic, through Claude Code", None
     config = load_action_model()
@@ -36,6 +38,10 @@ def make_agent(stop: StopSwitch, key: str, ask: Callable[[str], str],
         show_open_apps(True)
     tools = Toolbox(backend, Guard(ask, stop, load_approve_all()), thinker()[1],
                     load_screen_control(), mcp)
+    if agy := load_agy():
+        from .agy_cli import AgyAgent
+
+        return AgyAgent(agy, tools, report)
     if claude := load_claude():
         from .claude_cli import ClaudeAgent
 

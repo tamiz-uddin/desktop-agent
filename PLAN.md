@@ -36,7 +36,7 @@ Each job has its own provider, model and key in one settings file.
 
 | Job | Default | Price per million tokens (USD) | Can be swapped for |
 |---|---|---|---|
-| Voice | `gemini-live-1` | Free tier, or audio at $0.005 a minute in and $0.018 a minute out | `gemini-4-live` (same price), or another live voice model, with some extra code |
+| Voice | `gemini-4-live` | Free tier, or audio at $0.005 a minute in and $0.018 a minute out | `gemini-live-1` (same price), or another live voice model, with some extra code |
 | Thinking and actions | OpenAI `gpt-6-luna` | $0.10 in, $0.50 out | Any OpenAI-compatible API with tool calls |
 | Free testing | `gemini-3.5-flash-lite` | Free tier, or $0.30 in, $2.50 out | |
 | Screenshots (phase 4) | Decide in phase 4 | | Needs a model that accepts images |
@@ -114,7 +114,7 @@ The "Save As" problem is solved: the click works once, but the app doesn't reply
 | Phase | Checked | Still to check |
 |---|---|---|
 | 2: Voice | A real conversation on the real desktop opened Firefox and spoke the result. Generated speech: "Open Antigravity" was understood. | Stopping a running task by voice, and Bangla, with a real voice |
-| 3: Windows | Its logic, with a stand-in for the Windows library | Everything on a real Windows PC or virtual machine |
+| 3: Windows | Its logic, with a stand-in for the Windows library. `.github/workflows/windows.yml` installs it on a real Windows and works Notepad, but hasn't been run yet. | Everything on a real Windows PC or virtual machine |
 | 4: Screen control | In the invisible desktop, `arena-auto` typed and saved a note in KWrite from pictures alone. KDE's permission question, Bangla typing and shortcuts also worked. | The real desktop, more than one monitor, scaled displays |
 | 5: App | In the invisible desktop: install, window, single copy, uninstall. Approvals, Stop, history and start at login pass automated tests. | The real desktop, the tray icon, and Talk from the window |
 
@@ -131,7 +131,14 @@ Claude Code can do the thinking instead of an API. Four web tasks, all done corr
 | Claude Code, `claude-haiku-5-5` | 30 to 43 s |
 | Claude Code, `claude-sonnet-5-6` | 31 to 33 s |
 
-Antigravity's command-line tool was slower (2 to 3.5 s for a one-word reply, against 0.8 s) and its own tools, which can run commands, can't be turned off, so it wasn't added.
+Antigravity's command-line tool, `agy`, can do it too. A custom agent leaves out its own tools, which can run commands, and giving it the tools' descriptions at the start saves steps. The same four tasks in a test browser on 25 December 2026, all done correctly:
+
+| Engine | Total time |
+|---|---|
+| `agy` as it comes, `gemini-4-hydrogen-low` | 53 to 59 s |
+| `agy` as set up here, `gemini-helium-low` | 43 to 47 s |
+| `agy` as set up here, `claude-sonnet-5-5-low` | 41 s |
+| Claude Code, `claude-sonnet-5-6` | 24 to 30 s |
 
 A setting turns off all permission questions. It's off until the user ticks it.
 

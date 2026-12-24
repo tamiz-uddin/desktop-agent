@@ -146,6 +146,19 @@ def test_only_sites_the_user_named_open_without_asking(task, address, asks):
         assert "Bold" in result  # the page comes back without another step
 
 
+@pytest.mark.parametrize("chooses,used", [(True, "Firefox"), (False, None)])
+def test_firefox_is_preferred_only_where_a_browser_can_be_chosen(monkeypatch, chooses, used):
+    box, backend, _ = make("yes")
+    monkeypatch.setattr(backend, "list_apps", lambda: [App("Firefox", "firefox.desktop")])
+    monkeypatch.setattr(backend, "chooses_browser", chooses)
+    seen, really = [], backend.open_website
+    monkeypatch.setattr(backend, "open_website", lambda address, app: (
+        seen.append(app and app.name), really(address, app)))
+    box.begin("open youtube")
+    box.run("open_website", {"address": "youtube.com"})
+    assert seen == [used]
+
+
 def test_opening_an_app_that_is_already_open_is_quick(monkeypatch):
     monkeypatch.setattr("desktop_agent.tools.REOPEN_WAIT", 0)
     box, backend, asker = make("yes")

@@ -286,6 +286,8 @@ class Toolbox:
             (a for name, a in apps.items() if wanted in name and is_browser(name)), None)
         if browser and not (app and is_browser(app.name)):
             raise DesktopError("No browser with that name. Use list_apps.")
+        if not browser and not self.backend.chooses_browser:
+            app = None
         # An address can carry information out, so only sites the user named are free.
         if not named_site(address, self.task):
             self.guard.approve("open_website", parts.hostname,

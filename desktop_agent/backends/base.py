@@ -38,6 +38,8 @@ class Element:
 
 
 class Backend(ABC):
+    chooses_browser = True  # whether open_website can use a browser other than the default
+
     @abstractmethod
     def list_apps(self) -> list[App]:
         """Installed apps the user could start from their menu."""

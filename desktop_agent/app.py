@@ -2,6 +2,7 @@
 
 import asyncio
 import json
+import signal
 import sys
 import threading
 from collections import deque
@@ -17,8 +18,9 @@ from PyQt6.QtWidgets import (
 
 from .backends import DesktopError
 from .config import (
-    ConfigError, load_action_model, load_approve_all, load_claude, load_key,
-    load_open_apps, load_screen_control, load_voice_model, save_approve_all, save_claude,
+    ConfigError, load_action_model, load_agy, load_approve_all, load_claude, load_key,
+    load_open_apps, load_screen_control, load_voice_model, save_agy, save_approve_all,
+    save_claude,
     save_key, save_open_apps, save_screen_control)
 from .safety import StopSwitch, printable, state_dir
 from .session import make_agent, make_worker, thinker
@@ -266,7 +268,8 @@ class Window(QMainWindow):
         try:
             action, voice = load_action_model(), load_voice_model()
             self.show_models()
-            claude = load_claude() is not None
+            agy = load_agy() is not None
+            claude = not agy and load_claude() is not None
             for name in dict.fromkeys((action.key_env, voice.key_env)):
                 field = QLineEdit(echoMode=QLineEdit.EchoMode.Password)
                 field.setPlaceholderText("Saved. Type a new key to replace it."
@@ -277,7 +280,7 @@ class Window(QMainWindow):
             open_apps = load_open_apps()
         except ConfigError as e:
             self.models.setText(f"Error: {e}")
-            screen = approve_all = claude = open_apps = False
+            screen = approve_all = agy = claude = open_apps = False
         layout.addLayout(form)
         save = QPushButton("Save keys", clicked=self.save_keys)
         layout.addWidget(save, 0, Qt.AlignmentFlag.AlignLeft)
@@ -291,7 +294,13 @@ class Window(QMainWindow):
         self.claude_box.setToolTip("Uses the account Claude Code is signed in to, and "
                                    "counts towards its limits.")
         self.claude_box.setChecked(claude)
-        self.claude_box.toggled.connect(self.change_claude)
+        self.claude_box.toggled.connect(lambda on: self.change_engine(self.claude_box, on))
+        self.agy_box = QCheckBox("Think with Antigravity CLI (agy) on this computer, not "
+                                 "the API")
+        self.agy_box.setToolTip("Uses the Google account agy is signed in to, and counts "
+                                "towards its limits.")
+        self.agy_box.setChecked(agy)
+        self.agy_box.toggled.connect(lambda on: self.change_engine(self.agy_box, on))
         self.open_box = QCheckBox("Control apps that are already open")
         self.open_box.setToolTip("Turns on the desktop's accessibility setting, which "
                                  "lets programs read and use each other's windows.")
@@ -309,7 +318,7 @@ class Window(QMainWindow):
         if launcher() is None:
             self.login_box.setToolTip("Install the app first.")
         self.login_box.toggled.connect(self.change_login)
-        for box in (self.claude_box, self.approve_box, self.headphones, self.open_box,
+        for box in (self.claude_box, self.agy_box, self.approve_box, self.headphones, self.open_box,
                     self.screen_box, self.login_box):
             layout.addWidget(box)
         self.settings_note = QLabel(wordWrap=True)
@@ -441,17 +450,23 @@ class Window(QMainWindow):
             f"Actions: {model} at {host}\nVoice: {voice.model} at Google\n"
             "What you say, and what the agent reads, is sent to them.")
 
-    def change_claude(self, on: bool) -> None:
+    def change_engine(self, box: QCheckBox, on: bool) -> None:
+        """Only one of the two can be on."""
+        other = self.agy_box if box is self.claude_box else self.claude_box
         try:
-            save_claude(on)
+            save_claude(on and box is self.claude_box)
+            save_agy(on and box is self.agy_box)
             self.show_models()
         except (ConfigError, OSError) as e:
             self.settings_note.setText(f"Error: {e}")
             return
+        other.blockSignals(True)
+        other.setChecked(False)
+        other.blockSignals(False)
         self.core.reset()
         self.core.prepare()
-        self.settings_note.setText("The next task uses Claude Code." if on
-                                   else "The next task uses the API.")
+        name = "Claude Code" if box is self.claude_box else "Antigravity CLI"
+        self.settings_note.setText(f"The next task uses {name if on else 'the API'}.")
 
     def change_approve_all(self, on: bool) -> None:
         try:
@@ -576,4 +591,8 @@ def run_app(hidden: bool = False) -> int:
         lambda: (server.nextPendingConnection().close(), window.bring_up()))
     if not hidden or not window.tray:
         window.show()
+    # Close properly when asked to from outside, such as when logging out.
+    signal.signal(signal.SIGTERM, lambda *_: window.quit())
+    wake = QTimer(window, timeout=lambda: None)  # Python notices signals only when it runs
+    wake.start(500)
     return app.exec()

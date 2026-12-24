@@ -286,7 +286,7 @@ def test_missing_or_stopped_microphone(monkeypatch, tmp_path):
 
 def test_voice_settings(tmp_path):
     path = tmp_path / "config.toml"
-    assert load_voice_model(path).model == "gemini-live-1"
+    assert load_voice_model(path).model == "gemini-4-live"
     path.write_text('[voice]\nlanguage = "bn"\n')
     assert load_voice_model(path).language == "bn"
     for bad in ('[voice]\nx = 1', '[voice]\napi_key = "a"'):

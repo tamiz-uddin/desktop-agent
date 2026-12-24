@@ -19,7 +19,12 @@ if (-not (Get-Command py -ErrorAction SilentlyContinue)) {
 New-Item -ItemType Directory -Force $app | Out-Null
 py -3 -m venv "$app\venv"
 if ($LASTEXITCODE) { throw "Couldn't create the Python environment." }
-& "$app\venv\Scripts\python.exe" -m pip install --quiet --upgrade $PSScriptRoot
+if (Get-Process desktop-agent-app -ErrorAction SilentlyContinue) {
+    throw "Quit Desktop Agent from its tray icon first, then run this again."
+}
+& "$app\venv\Scripts\python.exe" -m pip install --quiet --upgrade --force-reinstall --no-deps $PSScriptRoot
+if ($LASTEXITCODE) { throw "Couldn't install the app." }
+& "$app\venv\Scripts\python.exe" -m pip install --quiet $PSScriptRoot
 if ($LASTEXITCODE) { throw "Couldn't install the app's packages." }
 $link = (New-Object -ComObject WScript.Shell).CreateShortcut($shortcut)
 $link.TargetPath = "$app\venv\Scripts\desktop-agent-app.exe"

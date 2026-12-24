@@ -42,7 +42,7 @@ class ModelConfig:
 
 @dataclass
 class VoiceConfig:
-    model: str = "gemini-live-1"
+    model: str = "gemini-4-live"
     key_env: str = "GEMINI_API_KEY"
     language: str | None = None  # a code such as "bn"; unset lets the model decide
 
@@ -53,6 +53,14 @@ class ClaudeConfig:
 
     enabled: bool = False
     model: str = "claude-sonnet-5-6"
+
+
+@dataclass
+class AgyConfig:
+    """Antigravity's command-line tool, used instead of the others when enabled."""
+
+    enabled: bool = False
+    model: str = "gemini-helium-low"
 
 
 @dataclass
@@ -112,11 +120,19 @@ def _switch(name: str, option: str, path: Path) -> bool:
 
 
 def load_claude(path: Path | None = None) -> ClaudeConfig | None:
-    path = path or config_path()
+    return _program("claude", ClaudeConfig, path or config_path())
+
+
+def load_agy(path: Path | None = None) -> AgyConfig | None:
+    """Comes before [claude] if both are enabled."""
+    return _program("agy", AgyConfig, path or config_path())
+
+
+def _program(name: str, kind, path: Path):
     try:
-        config = ClaudeConfig(**_section("claude", path))
+        config = kind(**_section(name, path))
     except TypeError as e:
-        raise ConfigError(f"[claude] in {path} takes only enabled and model.") from e
+        raise ConfigError(f"[{name}] in {path} takes only enabled and model.") from e
     return config if config.enabled else None
 
 
@@ -147,6 +163,10 @@ def save_open_apps(on: bool) -> None:
 
 def save_claude(on: bool) -> None:
     _save_switch("claude", "enabled", on)
+
+
+def save_agy(on: bool) -> None:
+    _save_switch("agy", "enabled", on)
 
 
 def save_approve_all(on: bool) -> None:

@@ -27,6 +27,8 @@ STORE_FRAME = "applicationframehost.exe"
 class WindowsBackend(Backend):
     """Use from the thread that made it."""
 
+    chooses_browser = False
+
     def __init__(self) -> None:
         auto.InitializeUIAutomationInCurrentThread()
 

@@ -15,7 +15,8 @@ BLOCKED_APPS = (
     "foot", "terminal", "terminator", "tilix", "ptyxis",
     "keepass", "bitwarden", "1password", "kwallet", "seahorse", "proton pass",
     "polkit", "pinentry", "ksshaskpass",
-    "command prompt", "powershell", "cmd.exe", "conhost", "regedit",
+    "command prompt", "powershell", "pwsh", "cmd.exe", "conhost", "mintty", "wsl.exe",
+    "regedit",
     "registry editor", "windows security", "credential", "consent.exe",
 )
 
