@@ -1,0 +1,30 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "desktop-agent"
+version = "0.1.0"
+description = "Does typed and spoken tasks on this computer."
+requires-python = ">=3.11"
+dependencies = [
+    "openai>=3.76,<4",
+    "google-genai>=3.12,<4",
+    "mcp>=2.4,<3",
+    "PyQt6>=6.7,<7",
+    "uiautomation==2.0.29; sys_platform == 'win32'",
+    "Pillow>=11; sys_platform == 'win32'",
+    "sounddevice>=0.5; sys_platform == 'win32'",
+]
+
+[project.scripts]
+desktop-agent = "desktop_agent.__main__:main"
+
+[project.gui-scripts]
+desktop-agent-app = "desktop_agent.__main__:app_main"
+
+[tool.setuptools]
+packages = ["desktop_agent", "desktop_agent.backends"]
+
+[tool.setuptools.package-data]
+desktop_agent = ["icon.svg"]

@@ -1,0 +1,8 @@
+openai>=3.76,<4
+google-genai>=3.12,<4
+mcp>=2.4,<3
+PyQt6>=6.7,<7
+uiautomation==2.0.29; sys_platform == "win32"
+Pillow>=11; sys_platform == "win32"
+sounddevice>=0.5; sys_platform == "win32"
+pytest>=9,<10
